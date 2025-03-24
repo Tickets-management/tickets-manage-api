@@ -15,7 +15,7 @@ import java.time.Instant;
 @AllArgsConstructor
 public class User {
     @Id
-    @Column(name = "id_user", nullable = false)
+    @Column(name = "userId", nullable = false)
     @GeneratedValue(strategy = GenerationType.SEQUENCE)
     private int idUser;
 
@@ -28,7 +28,7 @@ public class User {
     @Column(name = "password", nullable = false, length = 200)
     private String password;
 
-    @Column(name = "created_at")
+    @Column(name = "createdAt")
     @Temporal(TemporalType.TIMESTAMP)
     private Instant createdAt;
 
