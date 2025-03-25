@@ -3,6 +3,7 @@ package hei.school.ticketsmanageapi.service;
 import hei.school.ticketsmanageapi.model.User;
 import hei.school.ticketsmanageapi.repository.UserRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -60,7 +61,7 @@ public class UserService {
             throw new RuntimeException("The email is already being used by another user !");
         }
 
-        Optional<User> existingUser = userRepository.findById((long) user.getIdUser());
+        Optional<User> existingUser = userRepository.findById(user.getIdUser());
 
         if (existingUser.isPresent()) {
             User updatedUser = existingUser.get();
@@ -83,7 +84,7 @@ public class UserService {
                 throw new RuntimeException("The email is already being used by another user !");
             }
 
-            Optional<User> existingUser = userRepository.findById((long) user.getIdUser());
+            Optional<User> existingUser = userRepository.findById(user.getIdUser());
 
             if (existingUser.isPresent()) {
                 User updatedUser = existingUser.get();
