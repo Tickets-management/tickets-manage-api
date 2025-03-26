@@ -1,13 +1,6 @@
-package hei.school.ticketsmanageapi.model;
+package hei.school.ticketsmanageapi.model.auth;
 
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
-
-import java.util.Collection;
-import java.util.List;
-
-public class Principale /* implements UserDetails*/ {
+public class Principale /*z implements UserDetails*/ {
     /*private User user;
 
     @Override
