@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -50,27 +51,57 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(
-                        (auth) -> auth
-                                .requestMatchers("/users/ping",
-                                        "/users/login",
-                                        "/users/signup",
-                                        "/event/",
-                                        "/events",
-                                        "/events/search/**",
-                                        "/tickets").permitAll()
-                                .anyRequest()
-                                .authenticated()
-                )
+        http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(management -> management
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(
+                        (auth) -> auth
+                            /*    .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                .requestMatchers(
+                                        "/users/login",
+                                        "/users/signup",
+                                        "/users/register",
+                                        "/events/search/**",
+                                        "/tickets/paginate",
+                                        "/users/ping",
+                                        "/sales/ticket/").permitAll()
+                                .requestMatchers(
+                                        "/users/admin/**",
+                                        "/reservation/**",
+                                        "/tickets/**",
+                                        "/events/**",
+                                        "/users/myAccount/**",
+                                        "/image/**",
+                                        "/sales/admin/**")
+                                .hasAuthority("ADMIN")
+
+                                .requestMatchers(
+                                        "/reservation/partialSave",
+                                        "/reservation/event/",
+                                        "/reservation/status",
+                                        "/users/myAccount/",
+                                        "/reservation/user/  /cancel",
+                                        "/reservation/details",
+                                        "/reservation/past",
+                                        "/reservation/upcoming",
+                                        "/reservation/save"
+                                ).hasAuthority("USER")*/
+
+                                /////// POUR TEST LES REQUETES D'ABORD /////////////////////////////////////
+                                .requestMatchers(
+                                        "/**"
+                                ).permitAll()
+                                /////////////////////////////////////////////////////////////////////////////////////
+                                .anyRequest()
+                                .authenticated()
+                );
 
         http.addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
-
+/*
     @Bean
     List<InMemoryUserDetailsManager> userDetailsManager() {
         List<hei.school.ticketsmanageapi.model.User> userList = userRepository.findAll();
@@ -79,12 +110,12 @@ public class SecurityConfig {
             UserDetails userDetails = User.builder()
                     .username(user.getUsername())
                     .password(passwordEncoder().encode(user.getPassword()))
-                    .roles("USER")
+                    .roles(String.valueOf(user.getRole()))
                     .build();
             managers.add(new InMemoryUserDetailsManager(userDetails));
         }
         return managers;
-    }
+    }*/
 
     @Bean
     PasswordEncoder passwordEncoder() {

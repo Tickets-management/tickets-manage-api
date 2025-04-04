@@ -1,6 +1,8 @@
 package hei.school.ticketsmanageapi.service;
 
+import hei.school.ticketsmanageapi.model.LoginRequest;
 import hei.school.ticketsmanageapi.model.User;
+import hei.school.ticketsmanageapi.model.enums.Role;
 import hei.school.ticketsmanageapi.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -17,9 +20,11 @@ import java.util.stream.Collectors;
 @Service
 public class UserService {
     private final UserRepository userRepository;
+    private final JwtService jwtService;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, JwtService jwtService) {
         this.userRepository = userRepository;
+        this.jwtService = jwtService;
     }
 
     public Page<User> findAllUsers(int page, int size, String sortBy, String direction) {
@@ -34,6 +39,10 @@ public class UserService {
         return userRepository.findByNameContainingIgnoreCase(name, pageable);
     }
 
+    public Optional<User> getUserEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
+
     public Page<User> findUsersByEmail(String email, int page, int size, String sortBy, String direction) {
         Sort sort = direction.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -46,8 +55,16 @@ public class UserService {
     }
 
     @Transactional
-    public void updateUserRole(Long id, String role) {
-        userRepository.updateUserRole(id, role);
+    public void updateUserRole(Long userId, Role role) {
+        Optional<User> userOpt = userRepository.findById(userId);
+        if (!userOpt.isPresent()) {
+            throw new RuntimeException("User not found with id: " + userId);
+        }
+        try {
+            userRepository.updateUserRole(userId, role);
+        } catch (Exception e) {
+            throw new RuntimeException("Error updating role" + e.getMessage(), e);
+        }
     }
 
     public Optional<User> findUserById(Long id) {
@@ -102,5 +119,27 @@ public class UserService {
 
     public void deleteUser(Long id) {
         userRepository.deleteById(id);
+    }
+
+    public String login(LoginRequest request) {
+        Optional<User> userOptional = userRepository.findByEmail(request.getEmail());
+        if (userOptional.isPresent()) {
+            User user = userOptional.get();
+            if (request.getPassword().equals(user.getPassword())) {
+                return jwtService.generateToken(user);
+            }
+        }
+        return null;
+    }
+
+    public User createUser(User user) {
+        user.setRole(Role.USER);
+        User save = userRepository.save(user);
+        new InMemoryUserDetailsManager(save);
+        return save;
+    }
+
+    public int fintTotalUser() {
+        return userRepository.getTotalUsers();
     }
 }

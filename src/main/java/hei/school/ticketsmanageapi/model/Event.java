@@ -1,5 +1,8 @@
 package hei.school.ticketsmanageapi.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import hei.school.ticketsmanageapi.model.enums.EventStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -19,7 +22,7 @@ import java.util.List;
 public class Event implements Serializable {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE)
-    @Column(name = "eventId", nullable = false)
+    @Column(name = "event_id", nullable = false)
     private Long eventId;
 
     @Column(name = "title", nullable = false, length = 200)
@@ -43,23 +46,22 @@ public class Event implements Serializable {
     private EventStatus status;
 
     @ManyToOne
-    @JoinColumn(name = "idOrganizer", nullable = false)
+    @JoinColumn(name = "id_organizer", nullable = false)
     private User id_organizer;
 
-    @Column(name = "createdAt", columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    @Column(name = "created_at", columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
     private Instant created_at;
 
-    @OneToMany(mappedBy = "event")
+    @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
     private List<Ticket> ticket;
 
-    @OneToMany(mappedBy = "event")
+    @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
     private List<Reservation> reservations;
 
-    @ManyToOne
-    @JoinColumn(name = "userId")
-    private User user;
-
-    @OneToMany(mappedBy = "event")
+    @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
     private List<EventImage> images;
 
     public Long getEventId() {
@@ -148,14 +150,6 @@ public class Event implements Serializable {
 
     public void setReservations(List<Reservation> reservations) {
         this.reservations = reservations;
-    }
-
-    public User getUser() {
-        return user;
-    }
-
-    public void setUser(User user) {
-        this.user = user;
     }
 
     public List<EventImage> getImages() {
