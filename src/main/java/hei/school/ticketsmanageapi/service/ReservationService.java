@@ -1,17 +1,18 @@
 package hei.school.ticketsmanageapi.service;
 
-import hei.school.ticketsmanageapi.model.Event;
-import hei.school.ticketsmanageapi.model.Reservation;
-import hei.school.ticketsmanageapi.model.Ticket;
-import hei.school.ticketsmanageapi.model.User;
+import hei.school.ticketsmanageapi.model.*;
 import hei.school.ticketsmanageapi.model.enums.ReservationStatus;
 import hei.school.ticketsmanageapi.repository.EventRepository;
 import hei.school.ticketsmanageapi.repository.ReservationRepository;
 import hei.school.ticketsmanageapi.repository.TicketRepository;
 import hei.school.ticketsmanageapi.repository.UserRepository;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -31,6 +32,12 @@ public class ReservationService {
         this.userRepository = UserRepository;
         this.ticketRepository = TicketRepository;
         this.eventRepository = EventRepository;
+    }
+
+    public Page<Reservation> findAllReservations(int page, int size, String sortBy, String direction) {
+        Sort sort = direction.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        return reservationRepository.findAll(pageable);
     }
 
     // Création d’une réservation
@@ -114,4 +121,71 @@ public class ReservationService {
     public void deleteReservation(Long id) {
         reservationRepository.deleteById(id);
     }
+
+    // Récupérer le profil utilisateur
+    public Optional<User> getUserProfile(Long userId) {
+        return reservationRepository.findUserProfile(userId);
+    }
+
+    // Récupérer tous les événements réservés par l'utilisateur
+    public List<Event> getAllReservedEvents(Long userId) {
+        return reservationRepository.findAllReservedEventsByUser(userId);
+    }
+
+    // Récupérer les détails des réservations
+    public List<Object[]> getReservationDetails(Long userId) {
+        return reservationRepository.findReservationDetailsByUser(userId);
+    }
+
+    // Récupérer les événements à venir
+    public List<Event> getUpcomingReservations(Long userId) {
+        return reservationRepository.findUpcomingReservedEventsByUser(userId);
+    }
+
+    // Récupérer les événements passés
+    public List<Event> getPastReservations(Long userId) {
+        return reservationRepository.findPastReservedEventsByUser(userId);
+    }
+
+    // Annuler une réservation (Seulement si l'événement est à venir)
+    public void cancelReservation(Long userId, Long eventId) {
+        reservationRepository.cancelReservation(userId, eventId);
+    }
+
+    public int findTotalReservations() {
+        return reservationRepository.getTotalReservations();
+    }
+
+    public Page<Reservation> findReservations(Long eventId, String user, String ticketType, Pageable pageable) {
+        Specification<Reservation> spec = Specification.where(null);
+
+        if (eventId != null) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("event").get("eventId"), eventId));
+        }
+
+        if (user != null) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.like(root.get("user").get("name"), "%" + user + "%"));
+        }
+
+        if (ticketType != null) {
+            spec = spec.and((root, query, criteriaBuilder) ->
+                    criteriaBuilder.equal(root.get("ticket").get("type"), ticketType));
+        }
+
+        return reservationRepository.findAll(spec, pageable);
+    }
+
+    @Transactional
+    public void updateReservationStatus(Long reservationId, ReservationStatus status) {
+        Optional<Reservation> reservationOpt = reservationRepository.findById(reservationId);
+
+        if (reservationOpt.isPresent()) {
+            reservationRepository.updateReservationStatus(reservationId, status);
+        } else {
+            throw new EntityNotFoundException("Reservation with ID " + reservationId + " not found");
+        }
+    }
+
 }

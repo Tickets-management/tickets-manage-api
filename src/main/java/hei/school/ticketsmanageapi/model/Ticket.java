@@ -1,5 +1,8 @@
 package hei.school.ticketsmanageapi.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import hei.school.ticketsmanageapi.model.enums.TicketType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -16,7 +19,7 @@ import java.util.List;
 public class Ticket implements Serializable {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE)
-    @Column(name = "ticketId" , nullable = false)
+    @Column(name = "ticket_id" , nullable = false)
     private Long ticketId;
 
     @Enumerated(EnumType.STRING)
@@ -25,20 +28,23 @@ public class Ticket implements Serializable {
     @Column(name = "price", nullable = false)
     private double price;
 
-    @Column(name = "availableQuantity", nullable = false)
+    @Column(name = "available_quantity", nullable = false)
     private int availableQuantity;
 
-    @Column(name = "maxPerUser")
+    @Column(name = "max_per_user")
     private int maxPerUser;
 
     @ManyToOne
-    @JoinColumn(name = "eventId")
+    @JoinColumn(name = "event_id")
+    @JsonBackReference
     private Event event;
 
     @OneToMany(mappedBy = "ticket")
+    @JsonIgnore
     private List<Reservation> reservation;
 
     @OneToMany(mappedBy = "ticket")
+    @JsonManagedReference
     private List<TicketSales> ticketSales;
 
     public Long getTicketId() {

@@ -1,5 +1,6 @@
 package hei.school.ticketsmanageapi.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import hei.school.ticketsmanageapi.model.enums.ReservationStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -16,29 +17,30 @@ import java.sql.Timestamp;
 public class Reservation implements Serializable {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE)
-    @Column(name = "reservationId", nullable = false)
+    @Column(name = "reservation_id", nullable = false)
     private Long reservationId;
 
-    @Column(name = "ticketQuantity", nullable = false)
+    @Column(name = "ticket_quantity", nullable = false)
     private int ticketQuantity;
 
     @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "reservationDate", nullable = false)
+    @Column(name = "reservation_date", nullable = false)
     private Timestamp reservationDate;
 
     @Enumerated(EnumType.STRING)
     private ReservationStatus status;
 
     @ManyToOne
-    @JoinColumn(name = "userId")
+    @JoinColumn(name = "user_id")
     private User user;
 
     @ManyToOne
-    @JoinColumn(name = "eventId")
+    @JoinColumn(name = "event_id")
+    @JsonBackReference
     private Event event;
 
     @ManyToOne
-    @JoinColumn(name = "ticketId")
+    @JoinColumn(name = "ticket_id")
     private Ticket ticket;
 
     public Long getReservationId() {
