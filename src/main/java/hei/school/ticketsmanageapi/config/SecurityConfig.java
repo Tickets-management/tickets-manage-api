@@ -49,6 +49,8 @@ public class SecurityConfig {
                         // --- public : authentification ---
                         .requestMatchers(HttpMethod.POST, "/users/login", "/users/signup").permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/ping").permitAll()
+                        // documentation OpenAPI / Swagger UI
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
                         // --- administration (avant les règles publiques en lecture) ---
                         .requestMatchers(
