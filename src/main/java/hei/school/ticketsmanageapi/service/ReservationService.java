@@ -1,5 +1,7 @@
 package hei.school.ticketsmanageapi.service;
 
+import hei.school.ticketsmanageapi.exception.ConflictException;
+import hei.school.ticketsmanageapi.exception.ResourceNotFoundException;
 import hei.school.ticketsmanageapi.model.*;
 import hei.school.ticketsmanageapi.model.enums.ReservationStatus;
 import hei.school.ticketsmanageapi.repository.EventRepository;
@@ -44,18 +46,23 @@ public class ReservationService {
     @Transactional
     public Reservation createReservation(Long userId, Long ticketId, int quantity) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Ticket ticket = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new RuntimeException("Ticket not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found"));
+
+        // une quantité nulle ou négative augmenterait le stock
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Quantity must be at least 1");
+        }
 
         // Vérifier la disponibilité
         if (ticket.getAvailableQuantity() < quantity) {
-            throw new RuntimeException("Not enough tickets available");
+            throw new ConflictException("Not enough tickets available");
         }
 
         // Vérifier la limite par utilisateur
         if (quantity > ticket.getMaxPerUser()) {
-            throw new RuntimeException("Quantity exceeds the purchase limit per user");
+            throw new IllegalArgumentException("Quantity exceeds the purchase limit per user");
         }
 
         // Mettre à jour la quantité de tickets disponibles
@@ -66,6 +73,7 @@ public class ReservationService {
         Reservation reservation = new Reservation();
         reservation.setUser(user);
         reservation.setTicket(ticket);
+        reservation.setEvent(ticket.getEvent());
         reservation.setTicketQuantity(quantity);
         reservation.setReservationDate(new Timestamp(System.currentTimeMillis()));
         reservation.setStatus(ReservationStatus.Pending);
@@ -75,7 +83,7 @@ public class ReservationService {
     // Récupérer les réservations d’un utilisateur
     public Page<Reservation> getReservationsByUser(Long userId, Pageable pageable) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return reservationRepository.findByUser(user, pageable);
     }
 
@@ -83,12 +91,17 @@ public class ReservationService {
     @Transactional
     public void cancelReservation(Long reservationId) {
         Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(() -> new RuntimeException("Reservation not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+
+        // déjà annulée : ne pas rendre les billets une seconde fois
+        if (reservation.getStatus() == ReservationStatus.Rejected) {
+            throw new ConflictException("Reservation is already cancelled");
+        }
 
         // Vérifier si l’événement est à venir
         // un événement du jour ou passé ne peut plus être annulé
         if (!reservation.getTicket().getEvent().getDate().isAfter(LocalDate.now())) {
-            throw new RuntimeException("Cannot cancel a past event reservation");
+            throw new ConflictException("Cannot cancel a past event reservation");
         }
 
         // Rendre les tickets disponibles à nouveau
@@ -103,7 +116,7 @@ public class ReservationService {
 
     public Page<Reservation> findReservationsByEvent(Long eventId, Pageable pageable) {
         Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("Event not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
         return reservationRepository.findByEvent(event, pageable);
     }
 

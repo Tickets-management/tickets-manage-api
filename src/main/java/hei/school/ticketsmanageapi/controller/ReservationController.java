@@ -15,7 +15,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -44,12 +46,16 @@ public class ReservationController {
         return reservationService.findAllReservations(page, size, sortBy, direction);
     }
 
-    // user authenticated have access
+    /** Réserver des billets : pour soi-même uniquement, sauf un administrateur. */
     @PostMapping("/user/partialSave")
     public ResponseEntity<Reservation> createReservation(
             @RequestParam Long userId,
             @RequestParam Long ticketId,
-            @RequestParam int quantity) {
+            @RequestParam int quantity,
+            Authentication authentication) {
+        if (!isAdmin(authentication) && !userId.equals(currentUserId(authentication))) {
+            throw new AccessDeniedException("You can only make reservations for your own account");
+        }
         return ResponseEntity.ok(reservationService.createReservation(userId, ticketId, quantity));
     }
 
@@ -61,11 +67,32 @@ public class ReservationController {
         return ResponseEntity.ok(reservations);
     }
 
-    // user authenticated
+    /** Annuler une réservation : uniquement les siennes, sauf un administrateur. */
     @PutMapping("/user/{reservationId}/cancel")
-    public ResponseEntity<String> cancelReservation(@PathVariable Long reservationId) {
+    public ResponseEntity<String> cancelReservation(@PathVariable Long reservationId, Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            Long currentUserId = currentUserId(authentication);
+            boolean isOwner = reservationService.findReservationById(reservationId)
+                    .map(reservation -> reservation.getUser() != null
+                            && currentUserId.equals(reservation.getUser().getIdUser()))
+                    .orElse(true); // inexistante : le service répondra 404
+            if (!isOwner) {
+                throw new AccessDeniedException("You can only cancel your own reservations");
+            }
+        }
         reservationService.cancelReservation(reservationId);
         return ResponseEntity.ok("Reservation canceled successfully");
+    }
+
+    private static boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private Long currentUserId(Authentication authentication) {
+        return userService.getUserEmail(authentication.getName())
+                .map(User::getIdUser)
+                .orElseThrow(() -> new AccessDeniedException("Unknown user"));
     }
 
     // user
