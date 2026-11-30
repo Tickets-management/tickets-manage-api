@@ -1,5 +1,7 @@
 # Tickets Manage — API
 
+[![CI](https://github.com/Tickets-management/tickets-manage-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Tickets-management/tickets-manage-api/actions/workflows/ci.yml)
+
 API REST de gestion de billetterie événementielle : événements, billets, réservations, ventes et utilisateurs.
 Construite avec **Spring Boot 4** (Java 21), **Spring Data JPA / Hibernate** et **PostgreSQL**, sécurisée par **JWT**.
 
@@ -26,7 +28,7 @@ Elle alimente deux applications :
 ## Stack
 
 Java 21 · Spring Boot 4.1 · Spring Security · JWT (jjwt) · Spring Data JPA / Hibernate 7 · PostgreSQL · Flyway ·
-springdoc-openapi · JUnit 5 · Mockito · Lombok · Maven
+springdoc-openapi · JUnit 5 · Mockito · Lombok · Maven · Docker · GitHub Actions · Render
 
 ## Prérequis
 
@@ -48,6 +50,8 @@ L'application lit sa configuration dans des variables d'environnement :
 | `ADMIN_NAME` | Nom de ce compte | défaut `Administrateur` |
 | `CORS_ALLOWED_ORIGINS` | Origines autorisées, séparées par des virgules | défaut `http://localhost:5173,http://localhost:3000` |
 | `FLYWAY_LOCATIONS` | Emplacements des migrations ; ajouter `classpath:db/demo` pour les données de démonstration | défaut `classpath:db/migration` |
+| `PORT` | Port HTTP (fourni automatiquement par Render) | défaut `8080` |
+| `LOG_LEVEL`, `SHOW_SQL` | Logs Spring et requêtes SQL, pour le développement | défaut `INFO`, `false` |
 
 > Le compte administrateur est créé une seule fois, avec un mot de passe haché. Un compte existant n'est jamais
 > modifié : changer `ADMIN_PASSWORD` après coup n'a pas d'effet.
@@ -84,6 +88,8 @@ entités (`ddl-auto=validate`).
 - Une base créée **avant Flyway** est enregistrée à la version 1 sans être modifiée : seules les migrations
   suivantes s'appliquent.
 - Pour faire évoluer le schéma, ajouter un fichier `V4__description.sql` ; ne jamais modifier une migration déjà appliquée.
+- Les données de démonstration peuvent être désactivées à tout moment (retirer `classpath:db/demo`) : les données déjà
+  chargées restent en base et l'application démarre normalement.
 
 ## Utilisation
 
@@ -135,6 +141,45 @@ au format OpenAPI 3.1 sur `/v3/api-docs`.
 
 Ils couvrent les jetons JWT, le hachage et la migration des mots de passe, les règles d'accès route par route,
 la propriété des réservations, la logique de stock et d'annulation, et le contrôleur des événements.
+
+## Intégration continue
+
+À chaque push et pull request sur `main` et `dev`, la CI GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) :
+
+1. lance **tous les tests** avec une vraie base PostgreSQL : le test de démarrage complet applique les migrations
+   Flyway et vérifie que Hibernate valide le schéma ;
+2. construit l'**image Docker** ;
+3. sur `main` uniquement, une fois les deux étapes réussies, **déploie sur Render** via un *Deploy Hook*.
+
+## Docker
+
+```bash
+docker build -t tickets-manage-api .
+docker run -p 8080:8080 --add-host=host.docker.internal:host-gateway \
+  -e DB_HOST=host.docker.internal -e DB_NAME=tickets_manage -e DB_USERNAME=postgres -e DB_PASSWORD=postgres \
+  -e JWT_SECRET="$(openssl rand -base64 48)" \
+  -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD='choisir-un-mot-de-passe' \
+  tickets-manage-api
+```
+
+L'image est construite en deux étapes (JDK pour compiler, JRE pour exécuter), tourne avec un utilisateur non root et
+adapte la mémoire de la JVM à celle du conteneur.
+
+## Déploiement (Render)
+
+Mise en place, une seule fois :
+
+1. Sur Render, créer une base **PostgreSQL** : les tables sont créées par Flyway au premier démarrage.
+2. Créer un **Web Service** à partir de ce dépôt, runtime **Docker** (le `Dockerfile` est à la racine),
+   avec `/users/ping` comme *Health Check Path*.
+3. Dans *Environment*, définir `DB_HOST` (hostname interne de la base), `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`,
+   `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ALLOWED_ORIGINS` (URL de l'interface et du dashboard)
+   et, pour une démo, `FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/demo`. Render fournit `PORT`.
+4. Dans *Settings*, mettre **Auto-Deploy** sur `No` (c'est la CI qui déploie, après les tests), puis copier
+   l'URL du **Deploy Hook**.
+5. Sur GitHub : *Settings → Secrets and variables → Actions*, ajouter le secret `RENDER_DEPLOY_HOOK_URL` avec cette URL.
+
+Tant que ce secret n'est pas défini, l'étape de déploiement est ignorée (avec un avertissement) sans faire échouer la CI.
 
 ## Structure
 
