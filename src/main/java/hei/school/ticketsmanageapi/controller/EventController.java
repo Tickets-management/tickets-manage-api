@@ -144,7 +144,6 @@ public class EventController {
             eventService.updateEventStatus(id, status);
             return ResponseEntity.ok("Event status updated successfully");
         } catch (RuntimeException e) {
-            System.out.println("Error be lty a"+ e.getMessage());
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
