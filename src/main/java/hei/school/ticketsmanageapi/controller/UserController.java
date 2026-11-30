@@ -31,6 +31,14 @@ public class UserController {
         return "pong";
     }
 
+    /** Profil de l'utilisateur connecté (identifié par l'e-mail contenu dans son jeton). */
+    @GetMapping("/me")
+    public ResponseEntity<User> getMe(Authentication authentication) {
+        return userService.getUserEmail(authentication.getName())
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+    }
+
     @GetMapping("/admin/paginate")
     public Page<User> getAllUsers(
             @RequestParam(defaultValue = "0") int page,

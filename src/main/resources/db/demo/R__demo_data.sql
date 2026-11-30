@@ -53,3 +53,65 @@ FROM (VALUES
 ) AS t(event_title, type, price, available_quantity, max_per_user)
 JOIN events ev ON ev.title = t.event_title
 WHERE NOT EXISTS (SELECT 1 FROM tickets WHERE tickets.event_id = ev.event_id AND tickets.type = t.type);
+
+-- Clients de démonstration (comptes inutilisables pour se connecter, comme l'organisateur)
+INSERT INTO users (name, email, password, role, created_at)
+SELECT c.name, c.email, '$2a$10$/s.wXFw9gljL8wCYSJxlJ.I3XHBdTuKtcbpXYKpi9YXRf8bclzfXy', 'USER', now() - make_interval(days => c.days_ago)
+FROM (VALUES
+    ('Hery Rakotomalala', 'hery.demo@demo.local', 40),
+    ('Fanja Randrianarisoa', 'fanja.demo@demo.local', 35),
+    ('Toky Andriamanana', 'toky.demo@demo.local', 28),
+    ('Mialy Rasoanaivo', 'mialy.demo@demo.local', 21),
+    ('Njaka Razafindrabe', 'njaka.demo@demo.local', 14),
+    ('Voahirana Rabe', 'voahirana.demo@demo.local', 7)
+) AS c(name, email, days_ago)
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE users.email = c.email);
+
+-- Réservations de démonstration. Une réservation n'est insérée qu'une fois (même client, même billet) ;
+-- les réservations en attente, validées ou archivées (événement passé) retirent leurs places du stock, une seule fois.
+WITH demo(email, event_title, ticket_type, quantity, status, days_ago) AS (
+    VALUES
+        ('hery.demo@demo.local',      'Festival Jazz de Tana', 'VIP',        2, 'Validated', 20),
+        ('fanja.demo@demo.local',     'Festival Jazz de Tana', 'Standard',   4, 'Validated', 18),
+        ('toky.demo@demo.local',      'Festival Jazz de Tana', 'Early_Bird', 3, 'Validated', 25),
+        ('mialy.demo@demo.local',     'Festival Jazz de Tana', 'Standard',   2, 'Pending',    2),
+        ('njaka.demo@demo.local',     'Festival Jazz de Tana', 'Early_Bird', 2, 'Rejected',  12),
+        ('hery.demo@demo.local',      'Nuit du Hira Gasy',     'Standard',   6, 'Validated', 15),
+        ('voahirana.demo@demo.local', 'Nuit du Hira Gasy',     'VIP',        2, 'Pending',    1),
+        ('fanja.demo@demo.local',     'Nuit du Hira Gasy',     'VIP',        3, 'Validated',  9),
+        ('toky.demo@demo.local',      'Conférence Tech & IA Madagascar', 'Early_Bird', 1, 'Validated', 16),
+        ('mialy.demo@demo.local',     'Conférence Tech & IA Madagascar', 'Early_Bird', 1, 'Validated', 13),
+        ('njaka.demo@demo.local',     'Conférence Tech & IA Madagascar', 'Standard',   1, 'Pending',    3),
+        ('voahirana.demo@demo.local', 'Conférence Tech & IA Madagascar', 'Standard',   1, 'Rejected',   6),
+        ('hery.demo@demo.local',      'Concert acoustique au bord du lac', 'VIP',      2, 'Pending',    4),
+        ('fanja.demo@demo.local',     'Concert acoustique au bord du lac', 'Standard', 3, 'Validated',  8),
+        ('toky.demo@demo.local',      'Salon du livre 2026', 'Standard', 4, 'Archived', 60),
+        ('mialy.demo@demo.local',     'Salon du livre 2026', 'Standard', 2, 'Archived', 55),
+        ('voahirana.demo@demo.local', 'Salon du livre 2026', 'Standard', 5, 'Archived', 52)
+),
+to_insert AS (
+    SELECT u.user_id, e.event_id, t.ticket_id, d.quantity, d.status, d.days_ago
+    FROM demo d
+    JOIN users u ON u.email = d.email
+    JOIN events e ON e.title = d.event_title
+    JOIN tickets t ON t.event_id = e.event_id AND t.type = d.ticket_type
+    WHERE NOT EXISTS (
+        SELECT 1 FROM reservations r WHERE r.user_id = u.user_id AND r.ticket_id = t.ticket_id
+    )
+),
+inserted AS (
+    INSERT INTO reservations (reservation_id, reservation_date, ticket_quantity, status, user_id, event_id, ticket_id)
+    SELECT nextval('reservations_seq'), localtimestamp - make_interval(days => days_ago), quantity, status,
+           user_id, event_id, ticket_id
+    FROM to_insert
+    RETURNING ticket_id, ticket_quantity, status
+)
+UPDATE tickets t
+SET available_quantity = GREATEST(t.available_quantity - booked.total, 0)
+FROM (
+    SELECT ticket_id, sum(ticket_quantity) AS total
+    FROM inserted
+    WHERE status IN ('Pending', 'Validated', 'Archived')
+    GROUP BY ticket_id
+) booked
+WHERE t.ticket_id = booked.ticket_id;

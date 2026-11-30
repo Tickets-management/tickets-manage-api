@@ -1,6 +1,6 @@
 package hei.school.ticketsmanageapi.model;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import hei.school.ticketsmanageapi.model.enums.ReservationStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -35,7 +35,7 @@ public class Reservation implements Serializable {
 
     @ManyToOne
     @JoinColumn(name = "event_id")
-    @JsonBackReference
+    @JsonIgnore
     private Event event;
 
     @ManyToOne

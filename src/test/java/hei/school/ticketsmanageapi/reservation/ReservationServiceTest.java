@@ -6,6 +6,7 @@ import hei.school.ticketsmanageapi.model.Event;
 import hei.school.ticketsmanageapi.model.Reservation;
 import hei.school.ticketsmanageapi.model.Ticket;
 import hei.school.ticketsmanageapi.model.User;
+import hei.school.ticketsmanageapi.model.enums.EventStatus;
 import hei.school.ticketsmanageapi.model.enums.ReservationStatus;
 import hei.school.ticketsmanageapi.repository.EventRepository;
 import hei.school.ticketsmanageapi.repository.ReservationRepository;
@@ -52,6 +53,7 @@ class ReservationServiceTest {
         upcomingEvent = new Event();
         upcomingEvent.setEventId(10L);
         upcomingEvent.setDate(LocalDate.now().plusDays(30));
+        upcomingEvent.setStatus(EventStatus.Published);
 
         ticket = new Ticket();
         ticket.setTicketId(100L);
@@ -100,6 +102,20 @@ class ReservationServiceTest {
 
         assertThrows(ConflictException.class, () -> reservationService.createReservation(1L, 100L, 3));
         assertEquals(2, ticket.getAvailableQuantity());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void tickets_of_a_draft_or_past_event_are_not_on_sale() {
+        givenUserAndTicket();
+        upcomingEvent.setStatus(EventStatus.Draft);
+        assertThrows(ConflictException.class, () -> reservationService.createReservation(1L, 100L, 1));
+
+        upcomingEvent.setStatus(EventStatus.Published);
+        upcomingEvent.setDate(LocalDate.now().minusDays(1));
+        assertThrows(ConflictException.class, () -> reservationService.createReservation(1L, 100L, 1));
+
+        assertEquals(10, ticket.getAvailableQuantity());
         verify(reservationRepository, never()).save(any());
     }
 

@@ -3,6 +3,7 @@ package hei.school.ticketsmanageapi.service;
 import hei.school.ticketsmanageapi.exception.ConflictException;
 import hei.school.ticketsmanageapi.exception.ResourceNotFoundException;
 import hei.school.ticketsmanageapi.model.*;
+import hei.school.ticketsmanageapi.model.enums.EventStatus;
 import hei.school.ticketsmanageapi.model.enums.ReservationStatus;
 import hei.school.ticketsmanageapi.repository.EventRepository;
 import hei.school.ticketsmanageapi.repository.ReservationRepository;
@@ -53,6 +54,13 @@ public class ReservationService {
         // une quantité nulle ou négative augmenterait le stock
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantity must be at least 1");
+        }
+
+        // Seuls les événements publiés et pas encore passés sont en vente
+        Event event = ticket.getEvent();
+        if (event == null || event.getStatus() != EventStatus.Published
+                || event.getDate() == null || event.getDate().isBefore(LocalDate.now())) {
+            throw new ConflictException("Tickets for this event are not on sale");
         }
 
         // Vérifier la disponibilité

@@ -13,6 +13,8 @@ import hei.school.ticketsmanageapi.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -20,13 +22,18 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Un utilisateur ne peut réserver et annuler que pour son propre compte ; un ADMIN pour tout le monde. */
@@ -132,5 +139,25 @@ class ReservationOwnershipTest {
         mockMvc.perform(put("/reservation/user/11/cancel").header("Authorization", adminToken))
                 .andExpect(status().isOk());
         verify(reservationService).cancelReservation(11L);
+    }
+
+    @Test
+    void user_lists_only_his_own_reservations() throws Exception {
+        Reservation reservation = reservationOwnedBy(1L);
+        reservation.setReservationId(10L);
+        reservation.setTicketQuantity(2);
+        when(reservationService.getReservationsByUser(eq(1L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(reservation)));
+
+        mockMvc.perform(get("/reservation/me").header("Authorization", bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].reservationId").value(10))
+                .andExpect(jsonPath("$[0].ticketQuantity").value(2));
+        verify(reservationService).getReservationsByUser(eq(1L), any(Pageable.class));
+    }
+
+    @Test
+    void listing_my_reservations_requires_authentication() throws Exception {
+        mockMvc.perform(get("/reservation/me")).andExpect(status().isUnauthorized());
     }
 }

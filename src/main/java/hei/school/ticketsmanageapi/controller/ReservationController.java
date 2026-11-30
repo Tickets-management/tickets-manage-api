@@ -1,5 +1,6 @@
 package hei.school.ticketsmanageapi.controller;
 
+import hei.school.ticketsmanageapi.dto.MyReservationDTO;
 import hei.school.ticketsmanageapi.model.Event;
 import hei.school.ticketsmanageapi.model.Reservation;
 import hei.school.ticketsmanageapi.model.Ticket;
@@ -10,6 +11,7 @@ import hei.school.ticketsmanageapi.service.UserService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -57,6 +59,15 @@ public class ReservationController {
             throw new AccessDeniedException("You can only make reservations for your own account");
         }
         return ResponseEntity.ok(reservationService.createReservation(userId, ticketId, quantity));
+    }
+
+    /** Réservations de l'utilisateur connecté, les plus récentes d'abord. */
+    @GetMapping("/me")
+    public List<MyReservationDTO> getMyReservations(Authentication authentication) {
+        Pageable newestFirst = PageRequest.of(0, 500, Sort.by(Sort.Direction.DESC, "reservationDate"));
+        return reservationService.getReservationsByUser(currentUserId(authentication), newestFirst)
+                .map(MyReservationDTO::from)
+                .getContent();
     }
 
     // admin authenticated only access
