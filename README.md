@@ -44,6 +44,7 @@ L'application lit sa configuration dans des variables d'environnement :
 |----------|------|------------------|
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | Serveur et base PostgreSQL | `localhost`, `5432`, `tickets_manage` |
 | `DB_USERNAME`, `DB_PASSWORD` | Identifiants PostgreSQL | `postgres` / *secret* |
+| `DB_URL` | URL JDBC complète, prioritaire sur `DB_HOST` / `DB_PORT` / `DB_NAME` (base hébergée avec SSL, ex. Neon) | `jdbc:postgresql://<hôte>/<base>?sslmode=require` |
 | `JWT_SECRET` | Clé de signature des jetons, **32 caractères minimum** (l'API refuse de démarrer sinon) | `openssl rand -base64 48` |
 | `JWT_EXPIRATION` | Durée de validité d'un jeton, format ISO-8601 | défaut `PT8H` (8 h) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Compte administrateur créé au démarrage s'il n'existe pas | `admin@example.com` / *secret* |
@@ -169,10 +170,12 @@ adapte la mémoire de la JVM à celle du conteneur.
 
 Mise en place, une seule fois :
 
-1. Sur Render, créer une base **PostgreSQL** : les tables sont créées par Flyway au premier démarrage.
+1. Créer une base **PostgreSQL** (Render, ou un hébergeur externe comme [Neon](https://neon.tech) via `DB_URL`) :
+   les tables sont créées par Flyway au premier démarrage.
 2. Créer un **Web Service** à partir de ce dépôt, runtime **Docker** (le `Dockerfile` est à la racine),
    avec `/users/ping` comme *Health Check Path*.
-3. Dans *Environment*, définir `DB_HOST` (hostname interne de la base), `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`,
+3. Dans *Environment*, définir `DB_HOST` (hostname interne de la base) et `DB_NAME` — ou `DB_URL` pour une base
+   externe —, `DB_USERNAME`, `DB_PASSWORD`,
    `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ALLOWED_ORIGINS` (URL de l'interface et du dashboard)
    et, pour une démo, `FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/demo`. Render fournit `PORT`.
 4. Dans *Settings*, mettre **Auto-Deploy** sur `No` (c'est la CI qui déploie, après les tests), puis copier
