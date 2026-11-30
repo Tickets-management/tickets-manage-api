@@ -54,8 +54,9 @@ public class Event implements Serializable {
     @JsonManagedReference
     private List<Ticket> ticket;
 
+    /** Jamais exposé : la page publique d'un événement révélerait le nom et l'e-mail des clients. */
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonManagedReference
+    @JsonIgnore
     private List<Reservation> reservations;
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
