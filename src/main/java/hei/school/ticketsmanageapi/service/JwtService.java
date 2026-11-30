@@ -2,12 +2,10 @@ package hei.school.ticketsmanageapi.service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-import java.security.Key;
+import java.time.Duration;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -15,8 +13,11 @@ import java.util.function.Function;
 
 @Service
 public class JwtService {
-    @Autowired
-    private JwtKeyProvider jwtKeyProvider;
+    private final JwtKeyProvider jwtKeyProvider;
+
+    public JwtService(JwtKeyProvider jwtKeyProvider) {
+        this.jwtKeyProvider = jwtKeyProvider;
+    }
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
@@ -36,23 +37,33 @@ public class JwtService {
             UserDetails userDetails
     ) {
         extraClaims.put("role", userDetails.getAuthorities().iterator().next().getAuthority());
+        long now = System.currentTimeMillis();
+        // l'algorithme HMAC (HS256/384/512) est choisi selon la longueur de la clé
         return Jwts
                 .builder()
-                .setClaims(extraClaims)
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 24))
-                .signWith(jwtKeyProvider.getPrivateKey(), SignatureAlgorithm.ES256)
+                .claims(extraClaims)
+                .subject(userDetails.getUsername())
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + jwtKeyProvider.getExpiration().toMillis()))
+                .signWith(jwtKeyProvider.getSigningKey())
                 .compact();
+    }
+
+    public Duration getExpiration() {
+        return jwtKeyProvider.getExpiration();
     }
 
     public String extractUserRole(String token) {
         return extractClaim(token, claims -> claims.get("role", String.class));
     }
 
+    /**
+     * Vérifie que le jeton appartient à l'utilisateur et n'est pas expiré.
+     * Un jeton mal signé, modifié ou expiré lève une {@link io.jsonwebtoken.JwtException} à la lecture.
+     */
     public boolean isTokenValid(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
+        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
     }
 
     private boolean isTokenExpired(String token) {
@@ -65,14 +76,10 @@ public class JwtService {
 
     private Claims extractAllClaims(String token) {
         return Jwts
-                .parserBuilder()
-                .setSigningKey(getSignInKey())
+                .parser()
+                .verifyWith(jwtKeyProvider.getSigningKey())
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
-    }
-
-    private Key getSignInKey() {
-        return jwtKeyProvider.getPublicKey();
+                .parseSignedClaims(token)
+                .getPayload();
     }
 }

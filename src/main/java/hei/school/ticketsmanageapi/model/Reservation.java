@@ -23,7 +23,6 @@ public class Reservation implements Serializable {
     @Column(name = "ticket_quantity", nullable = false)
     private int ticketQuantity;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "reservation_date", nullable = false)
     private Timestamp reservationDate;
 

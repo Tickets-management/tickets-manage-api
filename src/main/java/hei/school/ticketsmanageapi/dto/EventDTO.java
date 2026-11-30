@@ -2,22 +2,22 @@ package hei.school.ticketsmanageapi.dto;
 
 import hei.school.ticketsmanageapi.model.enums.EventStatus;
 
-import java.sql.Date;
-import java.sql.Time;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.Instant;
 
 public class EventDTO {
     private Long eventId;
-    private Date date;
+    private LocalDate date;
     private String description;
     private String location;
-    private Time time;
+    private LocalTime time;
     private EventStatus status;
     private String title;
     private String organizerName;
     private Instant createdAt;
 
-    public EventDTO(Long eventId, Date date, String description, String location, Time time,
+    public EventDTO(Long eventId, LocalDate date, String description, String location, LocalTime time,
                     EventStatus status, String title, String organizerName, Instant createdAt) {
         this.eventId = eventId;
         this.date = date;
@@ -31,10 +31,10 @@ public class EventDTO {
     }
 
     public Long getEventId() { return eventId; }
-    public Date getDate() { return date; }
+    public LocalDate getDate() { return date; }
     public String getDescription() { return description; }
     public String getLocation() { return location; }
-    public Time getTime() { return time; }
+    public LocalTime getTime() { return time; }
     public EventStatus getStatus() { return status; }
     public String getTitle() { return title; }
     public String getOrganizerName() { return organizerName; }
@@ -44,7 +44,7 @@ public class EventDTO {
         this.eventId = eventId;
     }
 
-    public void setDate(Date date) {
+    public void setDate(LocalDate date) {
         this.date = date;
     }
 
@@ -56,7 +56,7 @@ public class EventDTO {
         this.location = location;
     }
 
-    public void setTime(Time time) {
+    public void setTime(LocalTime time) {
         this.time = time;
     }
 

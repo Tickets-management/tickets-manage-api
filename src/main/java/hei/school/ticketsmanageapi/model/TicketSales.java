@@ -22,7 +22,6 @@ public class TicketSales implements Serializable {
     @Column(name = "sold_quantity", nullable = false, columnDefinition = "INT DEFAULT 0")
     private int soldQuantity;
 
-    @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "created_at", nullable = false)
     private Timestamp createdAt;
 

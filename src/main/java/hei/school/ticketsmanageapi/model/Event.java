@@ -8,8 +8,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.io.Serializable;
-import java.sql.Date;
-import java.sql.Time;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.Instant;
 import java.util.List;
 
@@ -31,13 +31,11 @@ public class Event implements Serializable {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
-    @Temporal(TemporalType.DATE)
     @Column(name = "date", nullable = false, columnDefinition = "DATE DEFAULT CURRENT_DATE")
-    private Date date;
+    private LocalDate date;
 
-    @Temporal(TemporalType.TIME)
     @Column(name = "time", nullable = false, columnDefinition = "TIME DEFAULT CURRENT_TIME")
-    private Time time;
+    private LocalTime time;
 
     @Column(name = "location", nullable = false, length = 200)
     private String location;
@@ -49,7 +47,7 @@ public class Event implements Serializable {
     @JoinColumn(name = "id_organizer", nullable = false)
     private User id_organizer;
 
-    @Column(name = "created_at", columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    @Column(name = "created_at", columnDefinition = "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP")
     private Instant created_at;
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -88,19 +86,19 @@ public class Event implements Serializable {
         this.description = description;
     }
 
-    public Date getDate() {
+    public LocalDate getDate() {
         return date;
     }
 
-    public void setDate(Date date) {
+    public void setDate(LocalDate date) {
         this.date = date;
     }
 
-    public Time getTime() {
+    public LocalTime getTime() {
         return time;
     }
 
-    public void setTime(Time time) {
+    public void setTime(LocalTime time) {
         this.time = time;
     }
 

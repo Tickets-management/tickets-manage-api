@@ -22,12 +22,7 @@ public class EventImageService {
     public Page<EventImage> findAllEventImages(int page, int size, String sortBy, String direction) {
         Sort sort = direction.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        Page<EventImage> pageResult = eventImageRepository.findAll(pageable);
-
-        // Log pour vérifier le contenu
-        pageResult.getContent().forEach(image -> System.out.println("EventImage: " + image.getImageUrl()));
-
-        return pageResult;
+        return eventImageRepository.findAll(pageable);
     }
 
 

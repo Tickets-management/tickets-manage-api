@@ -10,17 +10,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.sql.Date;
-import java.sql.Time;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-@CrossOrigin(origins = "http://localhost:5173")
-//@CrossOrigin(origins = "http://localhost:3000")
 @RestController
 @RequestMapping("/events")
 public class EventController {
@@ -82,7 +80,7 @@ public class EventController {
     // public
     @GetMapping("/search/date")
     public ResponseEntity<Page<Event>> getEventsByDate(
-            @RequestParam Date date,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "date") String sortBy,
@@ -146,7 +144,6 @@ public class EventController {
             eventService.updateEventStatus(id, status);
             return ResponseEntity.ok("Event status updated successfully");
         } catch (RuntimeException e) {
-            System.out.println("Error be lty a"+ e.getMessage());
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }

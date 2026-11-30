@@ -1,5 +1,7 @@
 package hei.school.ticketsmanageapi.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import hei.school.ticketsmanageapi.model.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
@@ -29,15 +31,25 @@ public class User implements UserDetails {
     @Column(name = "email", nullable = false, length = 200,unique = true)
     private String email;
 
+    /** Haché en BCrypt ; accepté en entrée JSON mais jamais renvoyé ni affiché dans les logs. */
     @Column(name = "password", nullable = false, length = 200)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude
     private String password;
 
     @Column(name = "created_at")
-    @Temporal(TemporalType.TIMESTAMP)
     private Instant createdAt = Instant.now();
 
     @Enumerated(EnumType.STRING)
     private Role role = Role.USER;
+
+    /** Date de création renseignée à l'insertion, quel que soit le constructeur utilisé. */
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
 
     public Long getIdUser() {
         return idUser;
@@ -52,6 +64,7 @@ public class User implements UserDetails {
     }
 
     @Override
+    @JsonIgnore
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority(role.name()));
     }
@@ -61,26 +74,31 @@ public class User implements UserDetails {
     }
 
     @Override
+    @JsonIgnore
     public String getUsername() {
         return email;
     }
 
     @Override
+    @JsonIgnore
     public boolean isAccountNonExpired() {
         return true;
     }
 
     @Override
+    @JsonIgnore
     public boolean isAccountNonLocked() {
         return true;
     }
 
     @Override
+    @JsonIgnore
     public boolean isCredentialsNonExpired() {
         return true;
     }
 
     @Override
+    @JsonIgnore
     public boolean isEnabled() {
         return true;
     }
