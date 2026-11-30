@@ -1,129 +1,111 @@
 package hei.school.ticketsmanageapi.config;
 
-import hei.school.ticketsmanageapi.repository.UserRepository;
-import hei.school.ticketsmanageapi.service.CustomUserDetailsService;
 import hei.school.ticketsmanageapi.service.JwtService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
-    @Lazy
-    @Autowired
-    private JwtService jwtService;
-
-    @Lazy
-    @Autowired
-    private UserDetailsService userDetailsService;
-
-    private final CustomUserDetailsService customUserDetailsService;
-
-    @Autowired
-    private final UserRepository userRepository;
-
-    public void configure(AuthenticationManagerBuilder auth) throws Exception {
-        auth.userDetailsService(customUserDetailsService);
-    }
-
-    public SecurityConfig(CustomUserDetailsService customUserDetailsService, UserRepository userRepository1) {
-        this.customUserDetailsService = customUserDetailsService;
-        this.userRepository = userRepository1;
-    }
+    private static final String ADMIN = "ADMIN";
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiSecurity(
+            HttpSecurity http,
+            JwtService jwtService,
+            UserDetailsService userDetailsService) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                .cors(Customizer.withDefaults())
                 .sessionManagement(management -> management
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(
-                        (auth) -> auth
-                            /*    .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                                .requestMatchers(
-                                        "/users/login",
-                                        "/users/signup",
-                                        "/users/register",
-                                        "/events/search/**",
-                                        "/tickets/paginate",
-                                        "/users/ping",
-                                        "/sales/ticket/").permitAll()
-                                .requestMatchers(
-                                        "/users/admin/**",
-                                        "/reservation/**",
-                                        "/tickets/**",
-                                        "/events/**",
-                                        "/users/myAccount/**",
-                                        "/image/**",
-                                        "/sales/admin/**")
-                                .hasAuthority("ADMIN")
+                .exceptionHandling(exceptions -> exceptions
+                        // sans jeton valide : 401 (au lieu du 403 par défaut)
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // page d'erreur interne de Spring : sinon un 403 ou un 500 se transforme en 401
+                        .requestMatchers("/error").permitAll()
 
-                                .requestMatchers(
-                                        "/reservation/partialSave",
-                                        "/reservation/event/",
-                                        "/reservation/status",
-                                        "/users/myAccount/",
-                                        "/reservation/user/  /cancel",
-                                        "/reservation/details",
-                                        "/reservation/past",
-                                        "/reservation/upcoming",
-                                        "/reservation/save"
-                                ).hasAuthority("USER")*/
+                        // --- public : authentification ---
+                        .requestMatchers(HttpMethod.POST, "/users/login", "/users/signup").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/users/ping").permitAll()
 
-                                /////// POUR TEST LES REQUETES D'ABORD /////////////////////////////////////
-                                .requestMatchers(
-                                        "/**"
-                                ).permitAll()
-                                /////////////////////////////////////////////////////////////////////////////////////
-                                .anyRequest()
-                                .authenticated()
+                        // --- administration (avant les règles publiques en lecture) ---
+                        .requestMatchers(
+                                "/users/admin/**",
+                                "/events/admin/**",
+                                "/tickets/admin/**",
+                                "/images/admin/**",
+                                "/sales/admin/**",
+                                "/reservation/admin/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/users/save", "/users/batch").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.GET,
+                                "/reservation/reservations",
+                                "/reservation/reservations/**",
+                                "/reservation/user/*",
+                                "/reservation/event/*",
+                                "/sales/count").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/reservation/*").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/events/**", "/tickets/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/events/**", "/tickets/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.PATCH, "/events/**", "/tickets/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/events/**", "/tickets/**").hasRole(ADMIN)
+
+                        // --- public : consultation du catalogue ---
+                        .requestMatchers(HttpMethod.GET,
+                                "/events/**",
+                                "/tickets/**",
+                                "/images/**",
+                                "/sales/ticket/paginate").permitAll()
+
+                        // --- tout le reste (réservations, profil...) : utilisateur connecté ---
+                        .anyRequest().authenticated()
                 );
 
-        http.addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
+        // instancié ici (pas en @Bean) pour qu'il ne soit pas aussi enregistré comme filtre servlet global
+        http.addFilterBefore(
+                new JwtAuthenticationFilter(jwtService, userDetailsService),
+                UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
-/*
-    @Bean
-    List<InMemoryUserDetailsManager> userDetailsManager() {
-        List<hei.school.ticketsmanageapi.model.User> userList = userRepository.findAll();
-        List<InMemoryUserDetailsManager> managers = new ArrayList<>();
-        for (hei.school.ticketsmanageapi.model.User user : userList) {
-            UserDetails userDetails = User.builder()
-                    .username(user.getUsername())
-                    .password(passwordEncoder().encode(user.getPassword()))
-                    .roles(String.valueOf(user.getRole()))
-                    .build();
-            managers.add(new InMemoryUserDetailsManager(userDetails));
-        }
-        return managers;
-    }*/
 
+    /** CORS centralisé : les origines viennent de {@code CORS_ALLOWED_ORIGINS}. */
     @Bean
-    PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${security.cors.allowed-origins}") String allowedOrigins) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList());
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Origin", "Content-Type", "Accept", "Authorization"));
+        config.setExposedHeaders(List.of("X-Total-Count", "Content-Range"));
+        config.setAllowCredentials(true);
 
-    @Bean
-    JwtAuthenticationFilter jwtAuthenticationFilter() {
-        return new JwtAuthenticationFilter(jwtService, userDetailsService);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }

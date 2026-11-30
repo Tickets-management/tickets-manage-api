@@ -1,5 +1,6 @@
 package hei.school.ticketsmanageapi.controller;
 
+import hei.school.ticketsmanageapi.dto.ErrorResponse;
 import hei.school.ticketsmanageapi.model.LoginRequest;
 import hei.school.ticketsmanageapi.model.User;
 import hei.school.ticketsmanageapi.model.enums.Role;
@@ -7,7 +8,7 @@ import hei.school.ticketsmanageapi.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +19,6 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/users")
-@CrossOrigin(origins = "http://localhost:5173") // react Admin
 public class UserController {
     private final UserService userService;
 
@@ -35,7 +35,7 @@ public class UserController {
     public Page<User> getAllUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "userId") String sortBy,
+            @RequestParam(defaultValue = "idUser") String sortBy,
             @RequestParam(defaultValue = "asc") String direction) {
         return userService.findAllUsers(page, size, sortBy, direction);
     }
@@ -47,8 +47,19 @@ public class UserController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /** Profil d'un utilisateur : uniquement le sien, sauf pour un administrateur. */
     @GetMapping("/user/{id}")
-    public ResponseEntity<User> getMyProfil(@PathVariable Long id) {
+    public ResponseEntity<User> getMyProfil(@PathVariable Long id, Authentication authentication) {
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) {
+            boolean isOwnProfile = userService.getUserEmail(authentication.getName())
+                    .map(user -> user.getIdUser().equals(id))
+                    .orElse(false);
+            if (!isOwnProfile) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        }
         return userService.findUserById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -60,7 +71,7 @@ public class UserController {
             @RequestParam(required = false) String email,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "idUser") String sortBy,
             @RequestParam(defaultValue = "asc") String direction) {
 
         if (name != null) return userService.findUsersByName(name, page, size, sortBy, direction);
@@ -132,25 +143,22 @@ public class UserController {
         userService.deleteUser(id);
     }
 
+    /**
+     * Connexion : renvoie {@code {"token", "tokenType", "expiresIn", "role"}},
+     * ou 401 si l'email ou le mot de passe est incorrect.
+     */
     @PostMapping("/login")
-    public ResponseEntity<String> login(@RequestBody LoginRequest loginRequest) {
-        String token = userService.login(loginRequest);
-
-        System.out.println(token);
-        if (token != null) {
-            return ResponseEntity.ok(token);
-        } else {
-            return ResponseEntity.status(HttpStatus.OK).body("Invalid username or password");
-        }
+    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+        return userService.login(loginRequest)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ErrorResponse("Invalid email or password")));
     }
 
+    /** Inscription d'un utilisateur (rôle USER) : 201, 409 si l'email existe déjà, 400 si un champ manque. */
     @PostMapping("/signup")
     public ResponseEntity<String> signUp(@RequestBody User user) {
-        try {
-            userService.createUser(user);
-            return new ResponseEntity<>("User created with success", HttpStatus.CREATED);
-        } catch (Exception e) {
-            return new ResponseEntity<>("Error on creating user", HttpStatus.OK);
-        }
+        userService.createUser(user);
+        return new ResponseEntity<>("User created with success", HttpStatus.CREATED);
     }
 }
