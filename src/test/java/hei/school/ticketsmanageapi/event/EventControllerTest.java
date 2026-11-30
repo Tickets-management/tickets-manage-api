@@ -2,35 +2,36 @@ package hei.school.ticketsmanageapi.event;
 
 import hei.school.ticketsmanageapi.controller.EventController;
 import hei.school.ticketsmanageapi.model.Event;
+import hei.school.ticketsmanageapi.model.Ticket;
 import hei.school.ticketsmanageapi.model.enums.EventStatus;
 import hei.school.ticketsmanageapi.service.EventService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.ResponseEntity;
 
-import java.sql.Date;
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
-import java.util.Arrays;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.Timer;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
+/**
+ * Tests unitaires du contrôleur des événements (sans Spring, service mocké).
+ * Les règles d'accès (public / ADMIN) sont testées dans SecurityRulesTest.
+ */
 @ExtendWith(MockitoExtension.class)
-public class EventControllerTest {
+class EventControllerTest {
 
     @Mock
     private EventService eventService;
@@ -42,153 +43,168 @@ public class EventControllerTest {
 
     @BeforeEach
     void setUp() {
-        MockitoAnnotations.openMocks(this);
-        //sampleEvent = new Event(1L, "Concert", "Musical Event", new Date(2025/0206), "Paris");
+        sampleEvent = event(1L, "Concert");
+    }
 
+    private static Event event(Long id, String title) {
+        Event event = new Event();
+        event.setEventId(id);
+        event.setTitle(title);
+        event.setDescription("Musical event");
+        event.setDate(LocalDate.of(2027, 2, 13));
+        event.setTime(LocalTime.of(20, 0));
+        event.setLocation("Antananarivo");
+        event.setStatus(EventStatus.Published);
+        return event;
     }
 
     @Test
-    void testGetAllEvents() {
-        Page<Event> mockPage = new PageImpl<>(List.of(sampleEvent));
-        when(eventService.findAllEvents(0, 10, "date", "asc")).thenReturn(mockPage);
+    void lists_events_with_pagination() {
+        when(eventService.findAllEvents(0, 10, "date", "asc")).thenReturn(new PageImpl<>(List.of(sampleEvent)));
 
         ResponseEntity<Page<Event>> response = eventController.getAllEvents(0, 10, "date", "asc");
 
-        assertNotNull(response.getBody());
+        assertEquals(200, response.getStatusCode().value());
         assertEquals(1, response.getBody().getTotalElements());
-        verify(eventService, times(1)).findAllEvents(0, 10, "date", "asc");
     }
 
     @Test
-    void testGetEventsByTitle() {
-        Page<Event> mockPage = new PageImpl<>(List.of(sampleEvent));
-        when(eventService.findEventsByTitle("Concert", 0, 10, "date", "asc")).thenReturn(mockPage);
+    void searches_events_by_title() {
+        when(eventService.findEventsByTitle("Concert", 0, 10, "date", "asc"))
+                .thenReturn(new PageImpl<>(List.of(sampleEvent)));
 
         ResponseEntity<Page<Event>> response = eventController.getEventsByTitle("Concert", 0, 10, "date", "asc");
 
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getTotalElements());
-        verify(eventService, times(1)).findEventsByTitle("Concert", 0, 10, "date", "asc");
+        assertEquals("Concert", response.getBody().getContent().getFirst().getTitle());
     }
 
     @Test
-    void testGetEventsByLocation() {
-        Page<Event> mockPage = new PageImpl<>(List.of(sampleEvent));
-        when(eventService.findEventsByLocation("Paris", 0, 10, "date", "asc")).thenReturn(mockPage);
+    void searches_events_by_location() {
+        when(eventService.findEventsByLocation("Antananarivo", 0, 10, "date", "asc"))
+                .thenReturn(new PageImpl<>(List.of(sampleEvent)));
 
-        ResponseEntity<Page<Event>> response = eventController.getEventsByLocation("Paris", 0, 10, "date", "asc");
+        ResponseEntity<Page<Event>> response =
+                eventController.getEventsByLocation("Antananarivo", 0, 10, "date", "asc");
 
-        assertNotNull(response.getBody());
         assertEquals(1, response.getBody().getTotalElements());
-        verify(eventService, times(1)).findEventsByLocation("Paris", 0, 10, "date", "asc");
     }
-/*
-    @Test
-    void testGetEventsByDate() {
-        Page<Event> mockPage = new PageImpl<>(List.of(sampleEvent));
-        when(eventService.findEventsByDate(any(Date.class), eq(0), eq(10), eq("date"), eq("asc"))).thenReturn(mockPage);
-
-        ResponseEntity<Page<Event>> response = eventController.getEventsByDate(new Date(), 0, 10, "date", "asc");
-
-        assertNotNull(response.getBody());
-        assertEquals(1, response.getBody().getTotalElements());
-        verify(eventService, times(1)).findEventsByDate(any(Date.class), eq(0), eq(10), eq("date"), eq("asc"));
-    }*/
 
     @Test
-    void testGetEventById_Found() {
+    void searches_events_by_date() {
+        LocalDate date = LocalDate.of(2027, 2, 13);
+        when(eventService.findEventsByDate(date, 0, 10, "date", "asc")).thenReturn(new PageImpl<>(List.of(sampleEvent)));
+
+        ResponseEntity<Page<Event>> response = eventController.getEventsByDate(date, 0, 10, "date", "asc");
+
+        assertEquals(date, response.getBody().getContent().getFirst().getDate());
+    }
+
+    @Test
+    void returns_event_by_id() {
         when(eventService.findEventById(1L)).thenReturn(Optional.of(sampleEvent));
 
         ResponseEntity<Event> response = eventController.getEventById(1L);
 
-        assertNotNull(response.getBody());
+        assertEquals(200, response.getStatusCode().value());
         assertEquals(1L, response.getBody().getEventId());
-        verify(eventService, times(1)).findEventById(1L);
     }
 
     @Test
-    void testGetEventById_NotFound() {
+    void returns_404_for_unknown_event() {
         when(eventService.findEventById(2L)).thenReturn(Optional.empty());
 
         ResponseEntity<Event> response = eventController.getEventById(2L);
 
         assertEquals(404, response.getStatusCode().value());
-        verify(eventService, times(1)).findEventById(2L);
+        assertNull(response.getBody());
     }
 
     @Test
-    void testCreateEvent() {
-        /*when(eventService.saveEvent(any(Event.class))).thenReturn(sampleEvent);
+    void creating_an_event_sets_its_creation_date() {
+        when(eventService.saveEvent(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        Instant before = Instant.now();
 
-        ResponseEntity<Event> response = eventController.createEvent(sampleEvent);
+        ResponseEntity<Event> response = eventController.createEvent(event(null, "Festival"));
 
-        assertNotNull(response.getBody());
-        assertEquals("Concert", response.getBody().getTitle());
-        verify(eventService, times(1)).saveEvent(sampleEvent);*/
+        ArgumentCaptor<Event> saved = ArgumentCaptor.forClass(Event.class);
+        verify(eventService).saveEvent(saved.capture());
+        assertEquals("Festival", response.getBody().getTitle());
+        assertNotNull(saved.getValue().getCreated_at());
+        assertFalse(saved.getValue().getCreated_at().isBefore(before));
     }
-/*
+
     @Test
-    void testCreateMultipleEvents() {
-        List<Event> eventList = Arrays.asList(sampleEvent, new Event(2L, "Festival", "Outdoor Event", new Date(2025-03-04), "Lyon"));
-        when(eventService.saveEvents(anyList())).thenReturn(eventList);
+    void creates_several_events_at_once() {
+        List<Event> events = List.of(event(null, "A"), event(null, "B"));
+        when(eventService.saveEvents(events)).thenReturn(events);
 
-        ResponseEntity<List<Event>> response = eventController.createMultipleEvents(eventList);
+        ResponseEntity<List<Event>> response = eventController.createMultipleEvents(events);
 
-        assertNotNull(response.getBody());
         assertEquals(2, response.getBody().size());
-        verify(eventService, times(1)).saveEvents(eventList);
-    }*/
+    }
 
     @Test
-    void testUpdateEvent_Success() {
-        /*doNothing().when(eventService).updateEvent(1L, "New Title", "New Description", new Date(2025-02-01), "New Location");
+    void updates_an_event() {
+        Event changes = event(null, "New title");
 
-        ResponseEntity<String> response = eventController.updateEvent(1L, "New Title", "New Description", new Date(2025-04-01), "New Location");
+        ResponseEntity<String> response = eventController.updateEvent(1L, changes);
 
         assertEquals(200, response.getStatusCode().value());
-        verify(eventService, times(1)).updateEvent(anyLong(), anyString(), anyString(), any(Date.class), anyString());*/
+        verify(eventService).updateEvent(1L, changes);
     }
 
     @Test
-    void testUpdateEvent_Failure() {
-        /*doThrow(new RuntimeException("Event not found")).when(eventService).updateEvent(anyLong(), anyString(), anyString(), any(Date.class), anyString());
+    void updating_an_unknown_event_returns_400_with_the_error() {
+        Event changes = event(null, "New title");
+        doThrow(new RuntimeException("Event not found")).when(eventService).updateEvent(99L, changes);
 
-        ResponseEntity<String> response = eventController.updateEvent(1L, "New Title", "New Description", new Date(2025-05-06), "New Location");
+        ResponseEntity<String> response = eventController.updateEvent(99L, changes);
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("Event not found", response.getBody());
-        verify(eventService, times(1)).updateEvent(anyLong(), anyString(), anyString(), any(Date.class), anyString());*/
     }
 
     @Test
-    void testUpdateEventStatus_Success() {
-        doNothing().when(eventService).updateEventStatus(1L, EventStatus.Published);
-
+    void updates_the_event_status() {
         ResponseEntity<String> response = eventController.updateEventStatus(1L, EventStatus.Published);
 
         assertEquals(200, response.getStatusCode().value());
-        verify(eventService, times(1)).updateEventStatus(1L, EventStatus.Published);
+        verify(eventService).updateEventStatus(1L, EventStatus.Published);
     }
 
     @Test
-    void testUpdateEventStatus_Failure() {
+    void invalid_status_change_returns_400_with_the_error() {
         doThrow(new RuntimeException("Invalid status")).when(eventService).updateEventStatus(1L, EventStatus.Canceled);
 
         ResponseEntity<String> response = eventController.updateEventStatus(1L, EventStatus.Canceled);
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("Invalid status", response.getBody());
-        verify(eventService, times(1)).updateEventStatus(1L, EventStatus.Canceled);
     }
 
     @Test
-    void testDeleteEvent() {
-        doNothing().when(eventService).deleteEvent(1L);
+    void adds_a_ticket_to_an_event() {
+        Ticket ticket = new Ticket();
 
+        ResponseEntity<String> response = eventController.addTicket(1L, ticket);
+
+        assertEquals(200, response.getStatusCode().value());
+        verify(eventService).addTicketToEvent(1L, ticket);
+    }
+
+    @Test
+    void deletes_an_event() {
         ResponseEntity<String> response = eventController.deleteEvent(1L);
 
         assertEquals(200, response.getStatusCode().value());
         assertEquals("Event deleted successfully", response.getBody());
-        verify(eventService, times(1)).deleteEvent(1L);
+        verify(eventService).deleteEvent(1L);
+    }
+
+    @Test
+    void counts_events() {
+        when(eventService.findTotalEvents()).thenReturn(6);
+
+        assertEquals(6, eventController.getTotalEvents().getBody());
     }
 }
