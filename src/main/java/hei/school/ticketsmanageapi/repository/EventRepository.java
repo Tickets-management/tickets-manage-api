@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Date;
+import java.time.LocalDate;
 import java.util.Optional;
 
 @Repository
@@ -34,7 +34,7 @@ public interface EventRepository extends JpaRepository<Event, Long> {
 
 
 
-    Page<Event> findByDate(Date date, Pageable pageable);
+    Page<Event> findByDate(LocalDate date, Pageable pageable);
     Page<Event> findByLocationContainingIgnoreCase(String location, Pageable pageable);
     Page<Event> findByTitleContainingIgnoreCase(String title, Pageable pageable);
 

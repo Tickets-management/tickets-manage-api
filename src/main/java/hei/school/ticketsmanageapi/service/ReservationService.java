@@ -15,7 +15,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
-import java.sql.Date;
+import java.time.LocalDate;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
@@ -86,7 +86,8 @@ public class ReservationService {
                 .orElseThrow(() -> new RuntimeException("Reservation not found"));
 
         // Vérifier si l’événement est à venir
-        if (reservation.getTicket().getEvent().getDate().before(new Timestamp(System.currentTimeMillis()))) {
+        // un événement du jour ou passé ne peut plus être annulé
+        if (!reservation.getTicket().getEvent().getDate().isAfter(LocalDate.now())) {
             throw new RuntimeException("Cannot cancel a past event reservation");
         }
 
@@ -157,7 +158,7 @@ public class ReservationService {
     }
 
     public Page<Reservation> findReservations(Long eventId, String user, String ticketType, Pageable pageable) {
-        Specification<Reservation> spec = Specification.where(null);
+        Specification<Reservation> spec = Specification.unrestricted();
 
         if (eventId != null) {
             spec = spec.and((root, query, criteriaBuilder) ->

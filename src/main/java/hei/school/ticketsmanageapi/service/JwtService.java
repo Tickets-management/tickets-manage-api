@@ -2,7 +2,6 @@ package hei.school.ticketsmanageapi.service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -39,13 +38,14 @@ public class JwtService {
     ) {
         extraClaims.put("role", userDetails.getAuthorities().iterator().next().getAuthority());
         long now = System.currentTimeMillis();
+        // l'algorithme HMAC (HS256/384/512) est choisi selon la longueur de la clé
         return Jwts
                 .builder()
-                .setClaims(extraClaims)
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date(now))
-                .setExpiration(new Date(now + jwtKeyProvider.getExpiration().toMillis()))
-                .signWith(jwtKeyProvider.getSigningKey(), SignatureAlgorithm.HS256)
+                .claims(extraClaims)
+                .subject(userDetails.getUsername())
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + jwtKeyProvider.getExpiration().toMillis()))
+                .signWith(jwtKeyProvider.getSigningKey())
                 .compact();
     }
 
@@ -76,10 +76,10 @@ public class JwtService {
 
     private Claims extractAllClaims(String token) {
         return Jwts
-                .parserBuilder()
-                .setSigningKey(jwtKeyProvider.getSigningKey())
+                .parser()
+                .verifyWith(jwtKeyProvider.getSigningKey())
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
+                .parseSignedClaims(token)
+                .getPayload();
     }
 }

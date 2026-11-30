@@ -15,8 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
-import java.sql.Date;
-import java.sql.Time;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -64,7 +63,7 @@ public class EventService {
         return eventRepository.findByLocationContainingIgnoreCase(location, pageable);
     }
 
-    public Page<Event> findEventsByDate(Date date, int page, int size, String sortBy, String direction) {
+    public Page<Event> findEventsByDate(LocalDate date, int page, int size, String sortBy, String direction) {
         Sort sort = direction.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending();
         Pageable pageable = PageRequest.of(page, size, sort);
         return eventRepository.findByDate(date, pageable);

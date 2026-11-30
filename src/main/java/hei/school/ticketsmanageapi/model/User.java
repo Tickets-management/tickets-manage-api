@@ -38,11 +38,18 @@ public class User implements UserDetails {
     private String password;
 
     @Column(name = "created_at")
-    @Temporal(TemporalType.TIMESTAMP)
     private Instant createdAt = Instant.now();
 
     @Enumerated(EnumType.STRING)
     private Role role = Role.USER;
+
+    /** Date de création renseignée à l'insertion, quel que soit le constructeur utilisé. */
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
 
     public Long getIdUser() {
         return idUser;

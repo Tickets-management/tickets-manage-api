@@ -112,7 +112,7 @@ public class EventControllerTest {
 
         ResponseEntity<Event> response = eventController.getEventById(2L);
 
-        assertEquals(404, response.getStatusCodeValue());
+        assertEquals(404, response.getStatusCode().value());
         verify(eventService, times(1)).findEventById(2L);
     }
 
@@ -145,7 +145,7 @@ public class EventControllerTest {
 
         ResponseEntity<String> response = eventController.updateEvent(1L, "New Title", "New Description", new Date(2025-04-01), "New Location");
 
-        assertEquals(200, response.getStatusCodeValue());
+        assertEquals(200, response.getStatusCode().value());
         verify(eventService, times(1)).updateEvent(anyLong(), anyString(), anyString(), any(Date.class), anyString());*/
     }
 
@@ -155,7 +155,7 @@ public class EventControllerTest {
 
         ResponseEntity<String> response = eventController.updateEvent(1L, "New Title", "New Description", new Date(2025-05-06), "New Location");
 
-        assertEquals(400, response.getStatusCodeValue());
+        assertEquals(400, response.getStatusCode().value());
         assertEquals("Event not found", response.getBody());
         verify(eventService, times(1)).updateEvent(anyLong(), anyString(), anyString(), any(Date.class), anyString());*/
     }
@@ -166,7 +166,7 @@ public class EventControllerTest {
 
         ResponseEntity<String> response = eventController.updateEventStatus(1L, EventStatus.Published);
 
-        assertEquals(200, response.getStatusCodeValue());
+        assertEquals(200, response.getStatusCode().value());
         verify(eventService, times(1)).updateEventStatus(1L, EventStatus.Published);
     }
 
@@ -176,7 +176,7 @@ public class EventControllerTest {
 
         ResponseEntity<String> response = eventController.updateEventStatus(1L, EventStatus.Canceled);
 
-        assertEquals(400, response.getStatusCodeValue());
+        assertEquals(400, response.getStatusCode().value());
         assertEquals("Invalid status", response.getBody());
         verify(eventService, times(1)).updateEventStatus(1L, EventStatus.Canceled);
     }
@@ -187,7 +187,7 @@ public class EventControllerTest {
 
         ResponseEntity<String> response = eventController.deleteEvent(1L);
 
-        assertEquals(200, response.getStatusCodeValue());
+        assertEquals(200, response.getStatusCode().value());
         assertEquals("Event deleted successfully", response.getBody());
         verify(eventService, times(1)).deleteEvent(1L);
     }
